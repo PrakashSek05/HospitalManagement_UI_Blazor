@@ -1,0 +1,21 @@
+﻿@using HospitalManagement.UI.Auth
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+
+<AuthorizeView>
+    <Authorized>
+        <button class="btn btn-link" @onclick="Logout">Logout</button>
+    </Authorized>
+    <NotAuthorized>
+        <a class="btn btn-link" href="login">Login</a>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    void Logout()
+    {
+        (Auth as JwtAuthStateProvider)?.NotifyUserLogout();
+        Nav.NavigateTo("login", forceLoad: false);
+    }
+}

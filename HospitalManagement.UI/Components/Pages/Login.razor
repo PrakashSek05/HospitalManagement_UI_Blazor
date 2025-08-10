@@ -1,0 +1,80 @@
+﻿@page "/login"
+@using HospitalManagement.UI.Auth
+@using Microsoft.AspNetCore.Components.Authorization
+@inject HttpClient Http
+@inject TokenProvider Tokens
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+
+<h3>Login</h3>
+
+<EditForm Model="_model" OnValidSubmit="DoLogin">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-2">
+        <label>Username</label>
+        <InputText @bind-Value="_model.Username" class="form-control" />
+        <ValidationMessage For="@(() => _model.Username)" />
+    </div>
+
+    <div class="mb-3">
+        <label>Password</label>
+        <InputText @bind-Value="_model.Password" Type="password" class="form-control" />
+        <ValidationMessage For="@(() => _model.Password)" />
+    </div>
+
+    <button class="btn btn-primary" type="submit" disabled="@_busy">Login</button>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="text-danger mt-2">@_error</div>
+    }
+</EditForm>
+
+@code {
+    bool _busy;
+    string? _error;
+
+    LoginRequest _model = new();
+
+    class LoginRequest
+    {
+        public string? Username { get; set; }
+        public string? Password { get; set; }
+    }
+
+    class LoginResponse
+    {
+        public string? token { get; set; }    // <-- match your API property names
+        public DateTimeOffset? expiresAt { get; set; }
+        public int? expiresIn { get; set; }   // optional
+    }
+
+    async Task DoLogin()
+    {
+        _busy = true; _error = null;
+        try
+        {
+            var res = await Http.PostAsJsonAsync("/api/auth/login", _model); // <-- your endpoint
+            if (!res.IsSuccessStatusCode)
+            {
+                _error = "Invalid credentials.";
+                return;
+            }
+            var data = await res.Content.ReadFromJsonAsync<LoginResponse>();
+            Tokens.AccessToken = data?.token;
+
+            if (data?.expiresAt != null) Tokens.ExpiresAt = data.expiresAt;
+            else if (data?.expiresIn != null) Tokens.ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(data.expiresIn.Value);
+
+            (Auth as JwtAuthStateProvider)?.NotifyUserAuthentication();
+
+            Nav.NavigateTo("/", forceLoad: false);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally { _busy = false; }
+    }
+}
